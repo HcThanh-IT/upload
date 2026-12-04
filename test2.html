@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tạo Link & Mã QR Chia Sẻ</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            max-width: 500px;
+            margin: 24px auto;
+            padding: 16px;
+            background: #fff5f7;
+            color: #222;
+        }
+        .box {
+            background: #fff;
+            border: 2px solid #ff758f;
+            border-radius: 14px;
+            padding: 20px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+        }
+        h2 {
+            margin: 0 0 14px;
+            color: #d6336c;
+            font-size: 20px;
+        }
+        label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            margin: 12px 0 5px;
+        }
+        input[type="text"],
+        textarea,
+        input[type="file"] {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 8px 10px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        button {
+            width: 100%;
+            margin-top: 14px;
+            padding: 11px;
+            border: none;
+            border-radius: 8px;
+            background: #ff4d6d;
+            color: #fff;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        #status {
+            margin-top: 12px;
+            font-size: 13px;
+            line-height: 1.4;
+            word-break: break-all;
+        }
+        #linkResult {
+            margin-top: 8px;
+            display: none;
+        }
+        .qr-box {
+            margin-top: 16px;
+            padding-top: 14px;
+            border-top: 1px dashed #ffd6de;
+            text-align: center;
+            display: none;
+        }
+        #qrContainer {
+            display: inline-block;
+            padding: 10px;
+            background: #fff;
+            border: 1px solid #eee;
+            border-radius: 10px;
+        }
+        #qrContainer img,
+        #qrContainer canvas {
+            display: block;
+            margin: 0 auto;
+        }
+        #downloadQrBtn {
+            background: #198754;
+            margin-top: 12px;
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+    <div class="box">
+        <h2>Nhập Nội Dung & Tạo Mã QR</h2>
+
+        <label for="img1">Ảnh slider 1:</label>
+        <input type="file" id="img1" accept="image/*">
+
+        <label for="img2">Ảnh slider 2:</label>
+        <input type="file" id="img2" accept="image/*">
+
+        <label for="img3">Ảnh slider 3:</label>
+        <input type="file" id="img3" accept="image/*">
+
+        <label for="textToType">Nội dung gõ tên (textToType):</label>
+        <input type="text" id="textToType" value="HcThanh ❤">
+
+        <label for="textLetterH2">Tiêu đề thư (textLetterH2):</label>
+        <input type="text" id="textLetterH2" value="Gửi .....!">
+
+        <label for="textLetterP">Lời chúc trong thư (textLetterP):</label>
+        <textarea id="textLetterP" rows="3">Lời chúc ở đây!.....</textarea>
+
+        <button type="button" id="createBtn">Tạo Link & Mã QR</button>
+
+        <div id="status"></div>
+        <input type="text" id="linkResult" readonly>
+
+        <div class="qr-box" id="qrBox">
+            <div id="qrContainer"></div>
+            <button type="button" id="downloadQrBtn">Lưu Mã QR Về Máy</button>
+        </div>
+    </div>
+
+    <script>
+        const IMGBB_API_KEY = '70cf4047f628b88bd2b0036ee0acbc39';
+        const TARGET_PAGE = 'https://hcthanh-it.github.io/HBBD/';
+
+        const createBtn = document.getElementById('createBtn');
+        const statusEl = document.getElementById('status');
+        const linkResultEl = document.getElementById('linkResult');
+        const qrBoxEl = document.getElementById('qrBox');
+        const qrContainerEl = document.getElementById('qrContainer');
+        const downloadQrBtn = document.getElementById('downloadQrBtn');
+
+        let currentQrDataUrl = '';
+
+        async function uploadToImgBB(file) {
+            const formData = new FormData();
+            formData.append('image', file);
+
+            const res = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`, {
+                method: 'POST',
+                body: formData
+            });
+            const data = await res.json();
+            if (data.success && data.data && data.data.url) {
+                return data.data.url;
+            }
+            throw new Error(data.error?.message || 'Upload ảnh thất bại');
+        }
+
+        function renderQrCode(text) {
+            qrContainerEl.innerHTML = '';
+            currentQrDataUrl = '';
+
+            // Kích thước QR lớn hơn một chút nếu chuỗi URL dài để máy ảnh điện thoại quét dễ hơn
+            const qrSize = text.length > 220 ? 260 : 220;
+
+            new QRCode(qrContainerEl, {
+                text: text,
+                width: qrSize,
+                height: qrSize,
+                colorDark: '#000000',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.L
+            });
+
+            setTimeout(() => {
+                const canvas = qrContainerEl.querySelector('canvas');
+                const img = qrContainerEl.querySelector('img');
+                if (canvas) {
+                    currentQrDataUrl = canvas.toDataURL('image/png');
+                } else if (img && img.src) {
+                    currentQrDataUrl = img.src;
+                }
+                qrBoxEl.style.display = 'block';
+            }, 80);
+        }
+
+        downloadQrBtn.addEventListener('click', function () {
+            if (!currentQrDataUrl) return;
+            const link = document.createElement('a');
+            link.href = currentQrDataUrl;
+            link.download = 'ma-qr-thiep.png';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        });
+
+        createBtn.addEventListener('click', async function () {
+            createBtn.disabled = true;
+            statusEl.style.color = '#0b5ed7';
+            statusEl.textContent = 'Đang upload ảnh và tạo link...';
+
+            try {
+                const f1 = document.getElementById('img1').files[0];
+                const f2 = document.getElementById('img2').files[0];
+                const f3 = document.getElementById('img3').files[0];
+
+                const url1 = f1 ? await uploadToImgBB(f1) : '';
+                const url2 = f2 ? await uploadToImgBB(f2) : '';
+                const url3 = f3 ? await uploadToImgBB(f3) : '';
+
+                const nameVal = document.getElementById('textToType').value.trim() || 'HcThanh ❤';
+                const h2Val = document.getElementById('textLetterH2').value.trim() || 'Gửi .....!';
+                const pVal = document.getElementById('textLetterP').value.trim() || 'Lời chúc ở đây!.....';
+
+                const baseUrl = new URL(TARGET_PAGE, window.location.href);
+                baseUrl.searchParams.set('name', nameVal);
+                baseUrl.searchParams.set('h2', h2Val);
+                baseUrl.searchParams.set('p', pVal);
+                if (url1) baseUrl.searchParams.set('img1', url1);
+                if (url2) baseUrl.searchParams.set('img2', url2);
+                if (url3) baseUrl.searchParams.set('img3', url3);
+
+                const finalLink = baseUrl.toString();
+                linkResultEl.value = finalLink;
+                linkResultEl.style.display = 'block';
+
+                renderQrCode(finalLink);
+
+                try {
+                    await navigator.clipboard.writeText(finalLink);
+                    statusEl.style.color = '#198754';
+                    statusEl.textContent = 'Đã tạo link, mã QR và copy link vào bộ nhớ tạm:';
+                } catch (e) {
+                    statusEl.style.color = '#d97706';
+                    statusEl.textContent = 'Đã tạo link và mã QR (có thể lưu mã QR bên dưới):';
+                }
+            } catch (err) {
+                statusEl.style.color = '#dc3545';
+                statusEl.textContent = 'Lỗi: ' + err.message;
+            } finally {
+                createBtn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>
