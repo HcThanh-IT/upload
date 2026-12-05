@@ -159,6 +159,18 @@
         let currentQrDataUrl = '';
         let currentQrFileName = 'ma-qr-hbbd.png';
 
+        // Lấy phần đường dẫn sau ibb.co/ hoặc i.ibb.co/, ví dụ: Pv1NhyDr/img4.jpg
+        function extractShortCode(ibbUrl) {
+            if (!ibbUrl) return '';
+            const cleanUrl = ibbUrl.trim().split('?')[0].replace(/\/+$/, '');
+            const match = cleanUrl.match(/(?:i\.)?ibb\.co\/(.+)$/i);
+            if (match && match[1]) {
+                return match[1];
+            }
+            const parts = cleanUrl.split('/');
+            return parts[parts.length - 1] || '';
+        }
+
         function slugifyFileName(str) {
             const cleaned = str
                 .normalize('NFD')
@@ -195,18 +207,21 @@
                 method: 'POST',
                 body: formData
             });
-            const data = await res.json();
-            if (data.success && data.data && data.data.url) {
-                return data.data.url;
+
+            const data = await res.json().catch(() => null);
+            if (!res.ok || !data?.success) {
+                throw new Error(data?.error?.message || `HTTP ${res.status}`);
             }
-            throw new Error(data.error?.message || 'Upload ảnh thất bại');
+
+            const fullLink = data.data.url || data.data.url_viewer || '';
+            return extractShortCode(fullLink);
         }
 
         function generateProfessionalQrCard(urlText, displayName) {
             qrTempHolderEl.innerHTML = '';
 
             const qrRawSize = 600;
-            const correctLevel = urlText.length > 350
+            const correctLevel = urlText.length > 320
                 ? QRCode.CorrectLevel.L
                 : QRCode.CorrectLevel.M;
 
@@ -319,16 +334,16 @@
         createBtn.addEventListener('click', async function () {
             createBtn.disabled = true;
             statusEl.style.color = '#0b5ed7';
-            statusEl.textContent = 'Đang upload ảnh và tạo link + mã QR...';
+            statusEl.textContent = 'Đang upload ảnh và tạo link...';
 
             try {
                 const f1 = document.getElementById('img1').files[0];
                 const f2 = document.getElementById('img2').files[0];
                 const f3 = document.getElementById('img3').files[0];
 
-                const url1 = f1 ? await uploadToImgBB(f1) : '';
-                const url2 = f2 ? await uploadToImgBB(f2) : '';
-                const url3 = f3 ? await uploadToImgBB(f3) : '';
+                const code1 = f1 ? await uploadToImgBB(f1) : '';
+                const code2 = f2 ? await uploadToImgBB(f2) : '';
+                const code3 = f3 ? await uploadToImgBB(f3) : '';
 
                 const nameVal = document.getElementById('textToType').value.trim() || 'HcThanh ❤';
                 const h2Val = document.getElementById('textLetterH2').value.trim() || 'Gửi .....!';
@@ -338,9 +353,9 @@
                 baseUrl.searchParams.set('name', nameVal);
                 baseUrl.searchParams.set('h2', h2Val);
                 baseUrl.searchParams.set('p', pVal);
-                if (url1) baseUrl.searchParams.set('img1', url1);
-                if (url2) baseUrl.searchParams.set('img2', url2);
-                if (url3) baseUrl.searchParams.set('img3', url3);
+                if (code1) baseUrl.searchParams.set('img1', code1);
+                if (code2) baseUrl.searchParams.set('img2', code2);
+                if (code3) baseUrl.searchParams.set('img3', code3);
 
                 const finalLink = baseUrl.toString();
                 linkResultEl.value = finalLink;
@@ -351,10 +366,10 @@
                 try {
                     await navigator.clipboard.writeText(finalLink);
                     statusEl.style.color = '#198754';
-                    statusEl.textContent = 'Đã tạo mã QR sắc nét và copy link:';
+                    statusEl.textContent = 'Đã tạo link và copy:';
                 } catch (e) {
                     statusEl.style.color = '#d97706';
-                    statusEl.textContent = 'Đã tạo mã QR sắc nét (bấm nút xanh để tải ảnh về máy):';
+                    statusEl.textContent = 'Đã tạo link, hãy copy ở ô bên dưới:';
                 }
             } catch (err) {
                 statusEl.style.color = '#dc3545';
